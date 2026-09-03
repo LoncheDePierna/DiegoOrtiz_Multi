@@ -1,0 +1,19 @@
+{
+    "Version": "1.2",
+    "Data": {
+        "Source": "e:\\gm\\documents\\github\\mutlijudadoruwu\\trabajito\\source\\trabajito\\trabajitogamemodebase.cpp",
+        "ProvidedModule": "",
+        "PCH": "e:\\gm\\documents\\github\\mutlijudadoruwu\\trabajito\\intermediate\\build\\win64\\x64\\trabajitoeditor\\development\\unrealed\\sharedpch.unrealed.project.valapi.valexpapi.cpp20.inclorderunreal5_4.h.pch",
+        "Includes": [
+            "e:\\gm\\documents\\github\\mutlijudadoruwu\\trabajito\\intermediate\\build\\win64\\x64\\unrealeditor\\development\\trabajito\\definitions.trabajito.h",
+            "e:\\gm\\documents\\github\\mutlijudadoruwu\\trabajito\\source\\trabajito\\trabajitogamemodebase.h",
+            "e:\\gm\\games\\epicgames\\ue_5.7\\engine\\source\\runtime\\engine\\classes\\gameframework\\gamemodebase.h",
+            "e:\\gm\\games\\epicgames\\ue_5.7\\engine\\source\\runtime\\engine\\classes\\engine\\serverstatreplicator.h",
+            "e:\\gm\\games\\epicgames\\ue_5.7\\engine\\intermediate\\build\\win64\\unrealeditor\\inc\\engine\\uht\\serverstatreplicator.generated.h",
+            "e:\\gm\\games\\epicgames\\ue_5.7\\engine\\intermediate\\build\\win64\\unrealeditor\\inc\\engine\\uht\\gamemodebase.generated.h",
+            "e:\\gm\\documents\\github\\mutlijudadoruwu\\trabajito\\intermediate\\build\\win64\\unrealeditor\\inc\\trabajito\\uht\\trabajitogamemodebase.generated.h"
+        ],
+        "ImportedModules": [],
+        "ImportedHeaderUnits": []
+    }
+}

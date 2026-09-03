@@ -1,0 +1,9 @@
+{
+	"RemapUnityFiles": 
+	{
+		"Module.Trabajito.gen.cpp.obj": [
+			"Trabajito.init.gen.cpp.obj",
+			"TrabajitoGameModeBase.gen.cpp.obj"
+		]
+	}
+}

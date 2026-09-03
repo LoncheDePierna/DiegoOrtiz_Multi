@@ -1,0 +1,14 @@
+{
+	"Targets": [
+		{
+			"Name": "Trabajito",
+			"Path": "..\\Source\\Trabajito.Target.cs",
+			"Type": "Game"
+		},
+		{
+			"Name": "TrabajitoEditor",
+			"Path": "..\\Source\\TrabajitoEditor.Target.cs",
+			"Type": "Editor"
+		}
+	]
+}

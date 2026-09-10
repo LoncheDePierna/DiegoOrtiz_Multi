@@ -8,8 +8,25 @@ public class Trabajito : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 	
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore" });
+		PublicDependencyModuleNames.AddRange(new string[]
+		{
+			"Core", 
+			"CoreUObject", 
+			"Engine", 
+			"InputCore", 
+			"EnhancedInput", 
+			"AIModule", 
+			"StateTreeModule", 
+			"GameplayStateTreeModule",
+			"GameplayAbilities",
+			"GameplayTags",
+			"GameplayTasks",
+			"OnlineSubsystem",
+			"OnlineSubsystemUtils",
+		});
 
+		DynamicallyLoadedModuleNames.Add("OnlineSubsystem");
+		
 		PrivateDependencyModuleNames.AddRange(new string[] {  });
 
 		// Uncomment if you are using Slate UI

@@ -1,4 +1,0 @@
-[33392:5492:0910/133713.039:WARNING:chrome_main_delegate.cc(745)] This is Chrome version 128.0.6613.138 (not a warning)
-[33392:5492:0910/133713.101:WARNING:account_consistency_mode_manager.cc(77)] Desktop Identity Consistency cannot be enabled as no OAuth client ID and client secret have been configured.
-[28152:33036:0910/133716.953:WARNING:frame_impl.cc(430)] virtual CefFrameImpl::SendProcessMessage sent to detached frame 5-A7D1936E3349F5580C974790ECECDA0E will be ignored
-[33392:5492:0910/133722.950:ERROR:device_event_log_impl.cc(196)] [13:37:22.621] USB: usb_service_win.cc:105 SetupDiGetDeviceProperty({{A45C254E-DF1C-4EFD-8020-67D146A850E0}, 6}) failed: No se ha encontrado el elemento. (0x490)

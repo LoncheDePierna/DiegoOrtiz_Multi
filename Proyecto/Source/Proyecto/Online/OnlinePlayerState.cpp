@@ -3,3 +3,9 @@
 
 #include "Online/OnlinePlayerState.h"
 
+#include "OnlineGameState.h"
+
+void AOnlineGameState::BeginPlay()
+{
+	UE_LOG(LogTemp, Warning, TEXT("GAMESTATE"));
+}

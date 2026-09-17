@@ -14,4 +14,5 @@ class PROYECTO_API AOnlineGameMode : public AGameModeBase
 {
 	GENERATED_BODY()
 	
+	virtual void BeginPlay() override;
 };

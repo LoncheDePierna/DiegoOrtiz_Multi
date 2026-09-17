@@ -118,3 +118,8 @@ void AProyectoCharacter::DoJumpEnd()
 	// pass StopJumping to the character
 	StopJumping();
 }
+
+void AProyectoCharacter::DoDestroy()
+{
+	
+}

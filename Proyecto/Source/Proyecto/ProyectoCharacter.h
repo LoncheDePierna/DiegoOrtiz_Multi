@@ -49,6 +49,9 @@ protected:
 	UPROPERTY(EditAnywhere, Category ="Input")
 	class UInputAction* MouseLookAction;
 	
+	UPROPERTY(EditAnywhere, Category ="Input")
+	class UInputAction* DestroyInput;
+	
 public:
 	AProyectoCharacter();
 
@@ -76,6 +79,8 @@ protected:
 	UFUNCTION(BlueprintCallable, Category="Input")
 	virtual void DoJumpEnd();
 
+	UFUNCTION(BlueprintCallable, Category="Input")
+	virtual void DoDestroy();
 protected:
 
 	/** Set up input action bindings */

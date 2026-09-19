@@ -23,6 +23,9 @@ public:
 
 	/** Constructor */
 	AProyectoPlayerController();
+	
+	UFUNCTION(Server, Reliable)
+	void Server_SolicitarRespawn();
 
 protected:
 

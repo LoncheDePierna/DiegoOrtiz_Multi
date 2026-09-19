@@ -9,6 +9,8 @@
 #include "InputActionValue.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Proyecto.h"
+#include "ProyectoPlayerController.h"
+#include "GameFramework/PlayerState.h"
 
 AProyectoCharacter::AProyectoCharacter()
 {
@@ -63,6 +65,30 @@ void AProyectoCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	else
 	{
 		UE_LOG(LogProyecto, Error, TEXT("'%s' Failed to find an Enhanced Input Component! This template is built to use the Enhanced Input system. If you intend to use the legacy system, then you will need to update this C++ file."), *GetNameSafe(this));
+	}
+}
+
+void AProyectoCharacter::OnRep_PlayerState()
+{
+	Super::OnRep_PlayerState();
+	
+	APlayerState* PS = GetPlayerState();
+	if (PS && IsLocallyControlled())
+	{
+		CurrentPS = PS;
+		UE_LOG(LogTemp, Display, TEXT("Player: %d, Score : %f"), CurrentPS->GetPlayerId(), CurrentPS->GetScore());
+	}
+	
+}
+
+void AProyectoCharacter::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+	
+	CurrentPS = GetPlayerState();
+	if (CurrentPS && IsLocallyControlled())
+	{
+		UE_LOG(LogTemp, Display, TEXT("Player: %d, Score : %f"), CurrentPS->GetPlayerId(), CurrentPS->GetScore());
 	}
 }
 
@@ -121,5 +147,13 @@ void AProyectoCharacter::DoJumpEnd()
 
 void AProyectoCharacter::DoDestroy()
 {
+	CurrentPS->SetScore(CurrentPS->GetScore() + 1);
+	UE_LOG(LogTemp, Display, TEXT("Player: %d, Score : %f"), CurrentPS->GetPlayerId(), CurrentPS->GetScore());
 	
+	// Destroy(this);
+	
+	if (!IsLocallyControlled()) return;
+	AProyectoPlayerController* PlayerController = Cast<AProyectoPlayerController>(GetController());
+	
+	PlayerController->Server_SolicitarRespawn();
 }

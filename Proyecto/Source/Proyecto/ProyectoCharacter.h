@@ -55,6 +55,7 @@ protected:
 public:
 	AProyectoCharacter();
 
+	APlayerState* CurrentPS;
 protected:
 
 	/** Called from Input Actions for movement input */
@@ -95,5 +96,9 @@ public:
 	/** Returns first person camera component **/
 	UCameraComponent* GetFirstPersonCameraComponent() const { return FirstPersonCameraComponent; }
 
+	virtual void OnRep_PlayerState();
+	
+	virtual void PossessedBy(AController* NewController) override;
+	
 };
 

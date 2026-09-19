@@ -8,12 +8,30 @@
 #include "ProyectoCameraManager.h"
 #include "Blueprint/UserWidget.h"
 #include "Proyecto.h"
+#include "GameFramework/GameModeBase.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
 AProyectoPlayerController::AProyectoPlayerController()
 {
 	// set the player camera manager class
 	PlayerCameraManagerClass = AProyectoCameraManager::StaticClass();
+}
+
+void AProyectoPlayerController::Server_SolicitarRespawn_Implementation()
+{
+	APawn* MyPawn = GetPawn();
+	if (MyPawn)
+	{
+		MyPawn->Destroy();
+	}
+	
+	AGameModeBase* GM = GetWorld()->GetAuthGameMode();
+	
+	if (GM)
+	{
+		GM->RestartPlayer(this);
+	}
+	
 }
 
 void AProyectoPlayerController::BeginPlay()

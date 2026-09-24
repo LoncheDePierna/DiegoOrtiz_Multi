@@ -12,10 +12,23 @@ AAPickUp::AAPickUp()
 	bReplicates = true;
 }
 
+void AAPickUp::PickUp()
+{
+	if (!HasAuthority() || !bIsAvailable)
+		return;
+
+	bIsAvailable = false;
+
+	// OnRep se ejecuta en los clientes; actualizamos el servidor aquí.
+	UpdatePickupVisuals(bIsAvailable);
+	ForceNetUpdate();
+}
+
 // Called when the game starts or when spawned
 void AAPickUp::BeginPlay()
 {
 	Super::BeginPlay();
+	UpdatePickupVisuals(bIsAvailable);
 	
 	if (HasAuthority())
 	{
@@ -41,5 +54,10 @@ void AAPickUp::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLi
 	
 	DOREPLIFETIME(AAPickUp, bIsAvailable);
 	
+}
+
+void AAPickUp::OnRep_IsAvailable()
+{
+	UpdatePickupVisuals(bIsAvailable);
 }
 

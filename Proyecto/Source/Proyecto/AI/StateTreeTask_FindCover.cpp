@@ -1,69 +1,95 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
-#include "AI/StateTreeTask_FindCover.h"
+#include "StateTreeTask_FindCover.h"
 #include "StateTreeExecutionContext.h"
-#include "Components/StateTreeComponent.h"
 #include "AIController.h"
 #include "EnvironmentQuery/EnvQueryManager.h"
 
 EStateTreeRunStatus FStateTreeTask_FindCover::EnterState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
 {
-    // 1. Obtener la memoria de variables mutable asignada a este agente en particular.
-    FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
+	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
 
-    // 2. Establecer el estado inicial en Running mientras el EQS procesa en segundo plano.
-    InstanceData.ExecutionStatus = EStateTreeRunStatus::Running;
+	AAIController* AIController = Cast<AAIController>(Context.GetOwner());
+	if (!InstanceData.CoverQuery || !AIController)
+	{
+		return EStateTreeRunStatus::Failed;
+	}
 
-    // 3. Obtener y almacenar la referencia al AIController desde el contexto raíz.
-    InstanceData.AIController = Cast<AAIController>(Context.GetOwner());
+	APawn* ControlledPawn = AIController->GetPawn();
+	if (!ControlledPawn)
+	{
+		return EStateTreeRunStatus::Failed;
+	}
 
-    // 4. Control de fallos preliminar: validar que exista asset de EQS y un AIController válido.
-    if (!InstanceData.CoverQuery || !InstanceData.AIController)
-    {
-       return EStateTreeRunStatus::Failed;
-    }
+	// Creamos el contenedor compartido en el heap
+	TSharedPtr<FEQSAsyncBridge> Bridge = MakeShared<FEQSAsyncBridge>();
+	InstanceData.AsyncBridge = Bridge;
 
-    // 5. Validar que el AIController esté poseyendo un Pawn (necesario para ubicar el centro de búsqueda).
-    APawn* ControlledPawn = InstanceData.AIController->GetPawn();
-    if (!ControlledPawn)
-    {
-       return EStateTreeRunStatus::Failed;
-    }
+	FEnvQueryRequest QueryRequest(InstanceData.CoverQuery, ControlledPawn);
+	TWeakObjectPtr<AAIController> WeakController = AIController;
 
-    // 6. Configurar la petición al EQS pasando el asset y el Pawn que actúa como centro ("Querier").
-    FEnvQueryRequest QueryRequest(InstanceData.CoverQuery, ControlledPawn);
+	// La lambda captura 'Bridge' por valor (copia el TSharedPtr, aumentando su ref count)
+	InstanceData.QueryRequestId = QueryRequest.Execute(
+		InstanceData.RunMode,
+		FQueryFinishedSignature::CreateLambda([WeakController, Bridge](TSharedPtr<FEnvQueryResult> Result)
+		{
+			// Si el Controller o el Bridge ya no existen, salimos
+			if (!WeakController.IsValid() || !Bridge.IsValid())
+			{
+				return;
+			}
 
-    // 7. Generar un puntero débil al AIController para seguridad en la Lambda asíncrona.
-    TWeakObjectPtr<AAIController> WeakController = InstanceData.AIController;
+			if (Result.IsValid() && Result->IsSuccessful())
+			{
+				Bridge->ResultLocation = Result->GetItemAsLocation(0);
+				Bridge->Result = ECoverQueryResult::Succeeded;
+			}
+			else
+			{
+				Bridge->Result = ECoverQueryResult::Failed;
+			}
+		})
+	);
 
-    // Guardamos una referencia débil a la tarea actual o usamos un enfoque directo sobre el controlador.
-    // Nota: Como alternativa robusta, delegamos la escritura de datos al controlador o actualizamos 
-    // la instancia de forma segura mediante un método del controlador si este implementa la lógica,
-    // o bien aseguramos el acceso por medio de referencias válidas del componente.
-    InstanceData.QueryRequestId = QueryRequest.Execute(
-       InstanceData.RunMode,
-       FQueryFinishedSignature::CreateLambda([WeakController](TSharedPtr<FEnvQueryResult> Result)
-       {
-          // Validar si el AIController sigue existiendo y no fue destruido durante la consulta.
-          if (AAIController* Controller = WeakController.Get())
-          {
-             if (UStateTreeComponent* STComp = Controller->FindComponentByClass<UStateTreeComponent>())
-             {
-                if (Result.IsValid() && Result->IsSuccessful())
-                {
-                   FVector FoundLocation = Result->GetItemAsLocation(0);
-                }
-             }
-          }
-       })
-    );
-
-    return EStateTreeRunStatus::Running;
+	return EStateTreeRunStatus::Running;
 }
 
 EStateTreeRunStatus FStateTreeTask_FindCover::Tick(FStateTreeExecutionContext& Context, const float DeltaTime) const
 {
-    const FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
-    return InstanceData.ExecutionStatus;
+	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
+
+	if (InstanceData.AsyncBridge.IsValid())
+	{
+		if (InstanceData.AsyncBridge->Result == ECoverQueryResult::Succeeded)
+		{
+			InstanceData.CoverLocation = InstanceData.AsyncBridge->ResultLocation;
+			return EStateTreeRunStatus::Succeeded;
+		}
+		
+		if (InstanceData.AsyncBridge->Result == ECoverQueryResult::Failed)
+		{
+			return EStateTreeRunStatus::Failed;
+		}
+	}
+
+	return EStateTreeRunStatus::Running;
+}
+
+void FStateTreeTask_FindCover::ExitState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
+{
+	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
+
+	// Si el estado cambia antes de que el EQS termine, abortamos la consulta para no gastar CPU
+	if (InstanceData.QueryRequestId != INDEX_NONE)
+	{
+		if (UWorld* World = Context.GetWorld())
+		{
+			if (UEnvQueryManager* EQSManager = UEnvQueryManager::GetCurrent(World))
+			{
+				EQSManager->AbortQuery(InstanceData.QueryRequestId);
+			}
+		}
+		InstanceData.QueryRequestId = INDEX_NONE;
+	}
+
+	// Liberamos la referencia del puente
+	InstanceData.AsyncBridge.Reset();
 }

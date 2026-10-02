@@ -1,63 +1,131 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Actors/APickUp.h"
+
+#include "Components/BoxComponent.h"
+#include "Net/UnrealNetwork.h"
+#include "ProyectoCharacter.h"
 
 // Sets default values
 AAPickUp::AAPickUp()
 {
- 	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = true;
+    // No necesitamos Tick.
+    PrimaryActorTick.bCanEverTick = false;
 
-	bReplicates = true;
-}
+    // Component Instance
+    BoxCollision = CreateDefaultSubobject<UBoxComponent>(
+        TEXT("CollisionBox"));
 
-void AAPickUp::PickUp()
-{
-	if (!HasAuthority() || !bIsAvailable)
-		return;
+    // Give it a size
+    BoxCollision->SetBoxExtent(FVector(50.0f));
 
-	bIsAvailable = false;
+    // Set collision preset
+    BoxCollision->SetCollisionProfileName(
+        TEXT("OverlapAllDynamic"));
+    BoxCollision->SetGenerateOverlapEvents(true);
 
-	// OnRep se ejecuta en los clientes; actualizamos el servidor aquí.
-	UpdatePickupVisuals(bIsAvailable);
-	ForceNetUpdate();
+    // Attach it as the root
+    SetRootComponent(BoxCollision);
+
+    // Tells if this Actor will be replicated
+    bReplicates = true;
 }
 
 // Called when the game starts or when spawned
 void AAPickUp::BeginPlay()
 {
-	Super::BeginPlay();
-	UpdatePickupVisuals(bIsAvailable);
-	
-	if (HasAuthority())
-	{
-		UE_LOG(LogTemp, Warning, TEXT("Servidor: Se creo el cartucho %s en el mundo"), *GetName());
-	}
-	else
-	{
-		UE_LOG(LogTemp, Warning, TEXT("Cliente: Recibio la replicacion del cartucho %s en el mundo"), *GetName());
-	}
-	
+    Super::BeginPlay();
+
+    UpdatePickupVisuals();
+
+    if (HasAuthority())
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("Servidor: Se creo el cartucho %s en el mundo"),
+            *GetName());
+    }
+    else
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("Cliente: Recibida la replicacion del cartucho %s"),
+            *GetName());
+    }
 }
 
-// Called every frame
-void AAPickUp::Tick(float DeltaTime)
+void AAPickUp::GetLifetimeReplicatedProps(
+    TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
-	Super::Tick(DeltaTime);
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
+    DOREPLIFETIME(AAPickUp, bIsAvailable);
+    DOREPLIFETIME(AAPickUp, CurrentAmmo);
 }
 
-void AAPickUp::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
+void AAPickUp::NotifyActorBeginOverlap(AActor* OtherActor)
 {
-	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	
-	DOREPLIFETIME(AAPickUp, bIsAvailable);
-	
+    Super::NotifyActorBeginOverlap(OtherActor);
+
+    PickUp(OtherActor);
+}
+
+void AAPickUp::PickUp(AActor* OtherActor)
+{
+    // Usamos authority y evitamos consumirlo varias veces.
+    if (!HasAuthority() || !bIsAvailable)
+    {
+        return;
+    }
+
+    AProyectoCharacter* Character =
+        Cast<AProyectoCharacter>(OtherActor);
+
+    if (!Character)
+    {
+        return;
+    }
+
+    bIsAvailable = false;
+
+    // Old Value from my replicated property
+    const int32 OldAmmo = CurrentAmmo;
+    CurrentAmmo = 10;
+
+    // Aquí debes sumar munición al personaje
+    // usando la función de tu sistema de armas.
+
+    // Actualizamos también el servidor.
+    OnRep_IsAvailable();
+    OnRep_SetAmmoParticles(OldAmmo);
+
+    ForceNetUpdate();
+
+    // El servidor destruye el actor después de 5 segundos.
+    SetLifeSpan(5.0f);
 }
 
 void AAPickUp::OnRep_IsAvailable()
 {
-	UpdatePickupVisuals(bIsAvailable);
+    UpdatePickupVisuals();
 }
 
+void AAPickUp::UpdatePickupVisuals()
+{
+    SetActorHiddenInGame(!bIsAvailable);
+    SetActorEnableCollision(bIsAvailable);
+}
+
+void AAPickUp::OnRep_SetAmmoParticles(int32 OldAmmo)
+{
+    const FString RoleName =
+        HasAuthority() ? TEXT("SERVER") : TEXT("CLIENT");
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s Actor: OLD AMMO: %d | CURRENT AMMO: %d"),
+        *RoleName,
+        OldAmmo,
+        CurrentAmmo);
+}

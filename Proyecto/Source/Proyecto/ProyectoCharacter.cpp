@@ -61,6 +61,10 @@ void AProyectoCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 		// Looking/Aiming
 		EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &AProyectoCharacter::LookInput);
 		EnhancedInputComponent->BindAction(MouseLookAction, ETriggerEvent::Triggered, this, &AProyectoCharacter::LookInput);
+		
+		// Destroy
+		EnhancedInputComponent->BindAction(DestroyInput, ETriggerEvent::Triggered, this, &AProyectoCharacter::DoDestroy);
+		
 	}
 	else
 	{

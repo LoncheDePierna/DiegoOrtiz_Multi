@@ -1,43 +1,52 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "Net/UnrealNetwork.h"
 #include "APickUp.generated.h"
+
+class UBoxComponent;
 
 UCLASS()
 class PROYECTO_API AAPickUp : public AActor
 {
-	GENERATED_BODY()
-	
-public:	
-	// Sets default values for this actor's properties
-	AAPickUp();
+    GENERATED_BODY()
 
-	UPROPERTY(ReplicatedUsing = OnRep_IsAvailable, EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup")
-	bool bIsAvailable = true;
-	
-	UFUNCTION(BlueprintCallable, Category = "PickUp")
-	void PickUp();
-	
+public:
+    // Sets default values for this actor's properties
+    AAPickUp();
+
+    // Set a collision component
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+    UBoxComponent* BoxCollision;
+
+    UPROPERTY(ReplicatedUsing = OnRep_IsAvailable,
+        BlueprintReadOnly, Category = "Replicated")
+    bool bIsAvailable = true;
+
+    UPROPERTY(ReplicatedUsing = OnRep_SetAmmoParticles,
+        BlueprintReadOnly, Category = "Replicated")
+    int32 CurrentAmmo = 0;
+
+    // Permite que el Blueprint siga llamando a PickUp.
+    // OtherActor debe ser el personaje que recoge el pickup.
+    UFUNCTION(BlueprintCallable, Category = "Pickup")
+    void PickUp(AActor* OtherActor);
+
+    UFUNCTION()
+    void OnRep_IsAvailable();
+
+    UFUNCTION()
+    void OnRep_SetAmmoParticles(int32 OldAmmo);
+
+    virtual void GetLifetimeReplicatedProps(
+        TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+    virtual void NotifyActorBeginOverlap(AActor* OtherActor) override;
+
 protected:
-	// Called when the game starts or when spawned
-	virtual void BeginPlay() override;
+    // Called when the game starts or when spawned
+    virtual void BeginPlay() override;
 
-	UFUNCTION(BlueprintImplementableEvent, Category = "Pickup")
-	void UpdatePickupVisuals(bool IsAvailable);
-	
-public:	
-	// Called every frame
-	virtual void Tick(float DeltaTime) override;
-
-	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
-	
 private:
-	UFUNCTION()
-	void OnRep_IsAvailable();
-	
-	
+    void UpdatePickupVisuals();
 };

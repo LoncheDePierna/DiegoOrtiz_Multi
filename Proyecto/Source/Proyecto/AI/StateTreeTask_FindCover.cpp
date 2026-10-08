@@ -1,95 +1,142 @@
-#include "StateTreeTask_FindCover.h"
+﻿#include "AI/StateTreeTask_FindCover.h"
 #include "StateTreeExecutionContext.h"
 #include "AIController.h"
+#include "AISystem.h"
+#include "GameFramework/Pawn.h"
+#include "EnvironmentQuery/EnvQuery.h"
 #include "EnvironmentQuery/EnvQueryManager.h"
+#include "Tasks/AITask_MoveTo.h"
 
 EStateTreeRunStatus FStateTreeTask_FindCover::EnterState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
 {
-	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
-
-	AAIController* AIController = Cast<AAIController>(Context.GetOwner());
-	if (!InstanceData.CoverQuery || !AIController)
+	ExitState(Context, Transition);
+	FInstanceDataType& Data = Context.GetInstanceData<FInstanceDataType>(*this);
+	Data.CoverLocation = FVector::ZeroVector;
+	Data.ElapsedTime = 0.f;
+	AAIController* Controller = Data.AIController;
+	APawn* Pawn = IsValid(Controller) ? Controller->GetPawn() : nullptr;
+	UEnvQueryManager* Manager = UEnvQueryManager::GetCurrent(Context.GetWorld());
+	
+	if (!IsValid(Data.CoverQuery) || !IsValid(Pawn) || !Manager)
 	{
 		return EStateTreeRunStatus::Failed;
 	}
 
-	APawn* ControlledPawn = AIController->GetPawn();
-	if (!ControlledPawn)
-	{
-		return EStateTreeRunStatus::Failed;
-	}
-
-	// Creamos el contenedor compartido en el heap
-	TSharedPtr<FEQSAsyncBridge> Bridge = MakeShared<FEQSAsyncBridge>();
-	InstanceData.AsyncBridge = Bridge;
-
-	FEnvQueryRequest QueryRequest(InstanceData.CoverQuery, ControlledPawn);
-	TWeakObjectPtr<AAIController> WeakController = AIController;
-
-	// La lambda captura 'Bridge' por valor (copia el TSharedPtr, aumentando su ref count)
-	InstanceData.QueryRequestId = QueryRequest.Execute(
-		InstanceData.RunMode,
-		FQueryFinishedSignature::CreateLambda([WeakController, Bridge](TSharedPtr<FEnvQueryResult> Result)
+	Data.QueryPawn = Pawn;
+	Data.QueryManager = Manager;
+	Data.AsyncBridge = MakeShared<FEQSAsyncBridge>();
+	TWeakPtr<FEQSAsyncBridge> WeakBridge = Data.AsyncBridge;
+	TWeakObjectPtr<AAIController> WeakController = Controller;
+	TWeakObjectPtr<APawn> WeakPawn = Pawn;
+	FEnvQueryRequest Request(Data.CoverQuery, Pawn);
+	
+	Data.QueryRequestId = Request.Execute(Data.RunMode,
+		FQueryFinishedSignature::CreateLambda([WeakBridge, WeakController, WeakPawn](TSharedPtr<FEnvQueryResult> Result)
 		{
-			// Si el Controller o el Bridge ya no existen, salimos
-			if (!WeakController.IsValid() || !Bridge.IsValid())
+			TSharedPtr<FEQSAsyncBridge> Bridge = WeakBridge.Pin();
+			if (!Bridge || !Bridge->bActive)
 			{
 				return;
 			}
-
-			if (Result.IsValid() && Result->IsSuccessful())
+			
+			Bridge->Result = ECoverQueryResult::Failed;
+			
+			if (!WeakController.IsValid() || !WeakPawn.IsValid() || WeakController->GetPawn() != WeakPawn.Get())
 			{
-				Bridge->ResultLocation = Result->GetItemAsLocation(0);
-				Bridge->Result = ECoverQueryResult::Succeeded;
+				return;
 			}
-			else
+			
+			if (Result.IsValid() && Result->IsSuccessful() && Result->Items.Num() > 0)
 			{
-				Bridge->Result = ECoverQueryResult::Failed;
+				const FVector Location = Result->GetItemAsLocation(0);
+				if (!Location.ContainsNaN() && FAISystem::IsValidLocation(Location))
+				{
+					Bridge->ResultLocation = Location;
+					Bridge->Result = ECoverQueryResult::Succeeded;
+				}
 			}
-		})
-	);
-
-	return EStateTreeRunStatus::Running;
+			
+		}));
+	
+	return Data.QueryRequestId == INDEX_NONE ? EStateTreeRunStatus::Failed : EStateTreeRunStatus::Running;
 }
 
 EStateTreeRunStatus FStateTreeTask_FindCover::Tick(FStateTreeExecutionContext& Context, const float DeltaTime) const
 {
-	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
-
-	if (InstanceData.AsyncBridge.IsValid())
+	FInstanceDataType& Data = Context.GetInstanceData<FInstanceDataType>(*this);
+	
+	if (!IsValid(Data.AIController) || !Data.QueryPawn.IsValid() || Data.AIController->GetPawn() != Data.QueryPawn.Get() || !Data.AsyncBridge)
 	{
-		if (InstanceData.AsyncBridge->Result == ECoverQueryResult::Succeeded)
+		return EStateTreeRunStatus::Failed;
+	}
+	
+	Data.ElapsedTime += DeltaTime;
+	
+	if (Data.MoveTask)
+	{
+		if (Data.MoveTask->IsFinished())
 		{
-			InstanceData.CoverLocation = InstanceData.AsyncBridge->ResultLocation;
-			return EStateTreeRunStatus::Succeeded;
+			return Data.MoveTask->WasMoveSuccessful() ? EStateTreeRunStatus::Succeeded : EStateTreeRunStatus::Failed;
 		}
 		
-		if (InstanceData.AsyncBridge->Result == ECoverQueryResult::Failed)
-		{
-			return EStateTreeRunStatus::Failed;
-		}
+		return Data.ElapsedTime >= FMath::Max(0.1f, Data.MoveTimeout) ? EStateTreeRunStatus::Failed : EStateTreeRunStatus::Running;
+	}
+	
+	if (Data.AsyncBridge->Result == ECoverQueryResult::Processing)
+	{
+		return Data.ElapsedTime >= FMath::Max(0.1f, Data.QueryTimeout) ? EStateTreeRunStatus::Failed : EStateTreeRunStatus::Running;
 	}
 
+	Data.QueryRequestId = INDEX_NONE;
+	if (Data.AsyncBridge->Result == ECoverQueryResult::Failed)
+	{
+		return EStateTreeRunStatus::Failed;
+	}
+	
+	Data.CoverLocation = Data.AsyncBridge->ResultLocation;
+	if (!Data.bMoveToCover)
+	{
+		return EStateTreeRunStatus::Succeeded;
+	}
+	
+	Data.MoveTask = UAITask_MoveTo::AIMoveTo(Data.AIController, Data.CoverLocation, nullptr,
+		Data.AcceptanceRadius, EAIOptionFlag::Enable, EAIOptionFlag::Disable,
+		true, false, false, EAIOptionFlag::Enable, EAIOptionFlag::Enable);
+	
+	if (!Data.MoveTask)
+	{
+		return EStateTreeRunStatus::Failed;
+	}
+	
+	Data.ElapsedTime = 0.f;
+	Data.MoveTask->ReadyForActivation();
 	return EStateTreeRunStatus::Running;
 }
 
 void FStateTreeTask_FindCover::ExitState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
 {
-	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
+	FInstanceDataType& Data = Context.GetInstanceData<FInstanceDataType>(*this);
 
-	// Si el estado cambia antes de que el EQS termine, abortamos la consulta para no gastar CPU
-	if (InstanceData.QueryRequestId != INDEX_NONE)
+	if (Data.AsyncBridge)
 	{
-		if (UWorld* World = Context.GetWorld())
-		{
-			if (UEnvQueryManager* EQSManager = UEnvQueryManager::GetCurrent(World))
-			{
-				EQSManager->AbortQuery(InstanceData.QueryRequestId);
-			}
-		}
-		InstanceData.QueryRequestId = INDEX_NONE;
+		Data.AsyncBridge->bActive = false;
 	}
-
-	// Liberamos la referencia del puente
-	InstanceData.AsyncBridge.Reset();
+	
+	if (Data.QueryRequestId != INDEX_NONE && Data.QueryManager.IsValid()
+		&& Data.AsyncBridge && Data.AsyncBridge->Result == ECoverQueryResult::Processing)
+	{
+		Data.QueryManager->AbortQuery(Data.QueryRequestId);
+	}
+	
+	Data.QueryRequestId = INDEX_NONE;
+	Data.AsyncBridge.Reset();
+	Data.QueryManager.Reset();
+	Data.QueryPawn.Reset();
+	
+	if (Data.MoveTask && !Data.MoveTask->IsFinished())
+	{
+		Data.MoveTask->ExternalCancel();
+	}
+	Data.MoveTask = nullptr;
+	Data.ElapsedTime = 0.f;
 }

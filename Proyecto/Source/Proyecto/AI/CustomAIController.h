@@ -1,26 +1,26 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "AIController.h"
-#include "Components/StateTreeComponent.h"
 #include "CustomAIController.generated.h"
 
-/*
-Alojar componente de los states trees
+class UStateTreeAIComponent;
 
-*/
 UCLASS()
 class PROYECTO_API ACustomAIController : public AAIController
 {
 	GENERATED_BODY()
-	
-	public : 
+public:
 	ACustomAIController();
 	
-	protected:
+	UFUNCTION(BlueprintCallable, Category = "AI")
+	void RequestCover();
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void OnPossess(APawn* InPawn) override;
+	virtual void OnUnPossess() override;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AI")
-	TObjectPtr<UStateTreeComponent> StateTreeComponent;
-	
+	TObjectPtr<UStateTreeAIComponent> StateTreeComponent;
 };

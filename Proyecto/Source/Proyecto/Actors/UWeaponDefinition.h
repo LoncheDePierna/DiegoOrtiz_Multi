@@ -15,3 +15,6 @@ class PROYECTO_API UUWeaponDefinition : public UDataAsset
 	GENERATED_BODY()
 	
 };
+/*
+class PROYECTO_API IAimSo
+*/

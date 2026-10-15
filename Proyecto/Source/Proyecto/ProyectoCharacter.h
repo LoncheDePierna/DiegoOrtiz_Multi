@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Logging/LogMacros.h"
+#include "Data/IAimSource.h"
 #include "ProyectoCharacter.generated.h"
 
 class UInputComponent;
@@ -19,7 +20,7 @@ DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
  *  A basic first person character
  */
 UCLASS(abstract)
-class AProyectoCharacter : public ACharacter
+class AProyectoCharacter : public ACharacter, public IAimSource
 {
 	GENERATED_BODY()
 
@@ -50,12 +51,23 @@ protected:
 	class UInputAction* MouseLookAction;
 	
 	UPROPERTY(EditAnywhere, Category ="Input")
-	class UInputAction* DestroyInput;
+	class UInputAction* FireInput;
 	
 public:
 	AProyectoCharacter();
 
 	APlayerState* CurrentPS;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
+	APawn* CurrentTarget;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	class UOnMUEWC* WeaponComponent;
+
+	virtual FVector GetAimOrigin() const override;
+
+	virtual FVector GetAimDirection() const override;
+	
 protected:
 
 	/** Called from Input Actions for movement input */
@@ -81,7 +93,7 @@ protected:
 	virtual void DoJumpEnd();
 
 	UFUNCTION(BlueprintCallable, Category="Input")
-	virtual void DoDestroy();
+	virtual void DoFire();
 protected:
 
 	/** Set up input action bindings */

@@ -10,6 +10,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Proyecto.h"
 #include "ProyectoPlayerController.h"
+#include "Actors/OnMUEWC.h"
 #include "GameFramework/PlayerState.h"
 
 AProyectoCharacter::AProyectoCharacter()
@@ -44,6 +45,8 @@ AProyectoCharacter::AProyectoCharacter()
 	// Configure character movement
 	GetCharacterMovement()->BrakingDecelerationFalling = 1500.0f;
 	GetCharacterMovement()->AirControl = 0.5f;
+	
+	WeaponComponent = CreateDefaultSubobject<UOnMUEWC>(TEXT("WeaponComponent"));
 }
 
 void AProyectoCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -62,8 +65,8 @@ void AProyectoCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 		EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &AProyectoCharacter::LookInput);
 		EnhancedInputComponent->BindAction(MouseLookAction, ETriggerEvent::Triggered, this, &AProyectoCharacter::LookInput);
 		
-		// Destroy
-		EnhancedInputComponent->BindAction(DestroyInput, ETriggerEvent::Triggered, this, &AProyectoCharacter::DoDestroy);
+		// Fire
+		EnhancedInputComponent->BindAction(FireInput, ETriggerEvent::Triggered, this, &AProyectoCharacter::DoFire);
 		
 	}
 	else
@@ -96,6 +99,16 @@ void AProyectoCharacter::PossessedBy(AController* NewController)
 	}
 }
 
+
+FVector AProyectoCharacter::GetAimOrigin() const
+{
+	return GetPawnViewLocation();
+}
+
+FVector AProyectoCharacter::GetAimDirection() const
+{
+	return GetControlRotation().Vector();
+}
 
 void AProyectoCharacter::MoveInput(const FInputActionValue& Value)
 {
@@ -149,15 +162,10 @@ void AProyectoCharacter::DoJumpEnd()
 	StopJumping();
 }
 
-void AProyectoCharacter::DoDestroy()
+void AProyectoCharacter::DoFire()
 {
-	CurrentPS->SetScore(CurrentPS->GetScore() + 1);
-	UE_LOG(LogTemp, Display, TEXT("Player: %d, Score : %f"), CurrentPS->GetPlayerId(), CurrentPS->GetScore());
-	
-	// Destroy(this);
-	
-	if (!IsLocallyControlled()) return;
-	AProyectoPlayerController* PlayerController = Cast<AProyectoPlayerController>(GetController());
-	
-	PlayerController->Server_SolicitarRespawn();
+	if (WeaponComponent)
+	{
+		WeaponComponent->TryStartFire();
+	}
 }

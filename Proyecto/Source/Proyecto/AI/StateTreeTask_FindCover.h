@@ -56,6 +56,9 @@ struct PROYECTO_API FStateTreeTask_FindCoverInstanceData
 	UPROPERTY(EditAnywhere, Category = "Output")
 	FVector CoverLocation = FVector::ZeroVector;
 
+	UPROPERTY(EditAnywhere, Category = "Output")
+	bool bHasCoverLocation = false;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UAITask_MoveTo> MoveTask = nullptr;
 

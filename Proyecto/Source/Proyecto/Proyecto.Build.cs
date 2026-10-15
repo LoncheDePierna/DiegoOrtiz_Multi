@@ -26,8 +26,10 @@ public class Proyecto : ModuleRules
 			"OnlineSubsystemUtils",
 		});
 		
-		PrivateDependencyModuleNames.AddRange(new string[] { });
+		PrivateDependencyModuleNames.AddRange(new string[] { "NavigationSystem" });
 
+		PrivateDependencyModuleNames.Add("PropertyBindingUtils");
+		
 		PublicIncludePaths.AddRange(new string[] {
 			"Proyecto",
 			"Proyecto/Variant_Horror",

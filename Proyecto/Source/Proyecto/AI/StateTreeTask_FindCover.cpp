@@ -12,6 +12,7 @@ EStateTreeRunStatus FStateTreeTask_FindCover::EnterState(FStateTreeExecutionCont
 	ExitState(Context, Transition);
 	FInstanceDataType& Data = Context.GetInstanceData<FInstanceDataType>(*this);
 	Data.CoverLocation = FVector::ZeroVector;
+	Data.bHasCoverLocation = false;
 	Data.ElapsedTime = 0.f;
 	AAIController* Controller = Data.AIController;
 	APawn* Pawn = IsValid(Controller) ? Controller->GetPawn() : nullptr;
@@ -65,7 +66,11 @@ EStateTreeRunStatus FStateTreeTask_FindCover::Tick(FStateTreeExecutionContext& C
 {
 	FInstanceDataType& Data = Context.GetInstanceData<FInstanceDataType>(*this);
 	
-	if (!IsValid(Data.AIController) || !Data.QueryPawn.IsValid() || Data.AIController->GetPawn() != Data.QueryPawn.Get() || !Data.AsyncBridge)
+	if (!IsValid(Data.AIController) || 
+		!Data.QueryPawn.IsValid() || 
+		Data.AIController->GetPawn() != 
+		Data.QueryPawn.Get() || 
+		!Data.AsyncBridge)
 	{
 		return EStateTreeRunStatus::Failed;
 	}
@@ -94,6 +99,7 @@ EStateTreeRunStatus FStateTreeTask_FindCover::Tick(FStateTreeExecutionContext& C
 	}
 	
 	Data.CoverLocation = Data.AsyncBridge->ResultLocation;
+	Data.bHasCoverLocation = true;
 	if (!Data.bMoveToCover)
 	{
 		return EStateTreeRunStatus::Succeeded;

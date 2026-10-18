@@ -7,6 +7,10 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "EnhancedInputComponent.h"
 #include "InputActionValue.h"
+
+#include "AbilitySystemComponent.h"
+#include "Online/OnlinePlayerState.h"
+
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Proyecto.h"
 #include "ProyectoPlayerController.h"
@@ -79,23 +83,29 @@ void AProyectoCharacter::OnRep_PlayerState()
 {
 	Super::OnRep_PlayerState();
 	
-	APlayerState* PS = GetPlayerState();
-	if (PS && IsLocallyControlled())
-	{
-		CurrentPS = PS;
-		UE_LOG(LogTemp, Display, TEXT("Player: %d, Score : %f"), CurrentPS->GetPlayerId(), CurrentPS->GetScore());
-	}
-	
+	InitAbilityActorInfo();
 }
 
 void AProyectoCharacter::PossessedBy(AController* NewController)
 {
 	Super::PossessedBy(NewController);
 	
-	CurrentPS = GetPlayerState();
-	if (CurrentPS && IsLocallyControlled())
+	InitAbilityActorInfo();
+}
+
+void AProyectoCharacter::InitAbilityActorInfo()
+{
+	AOnlinePlayerState* OnlinePs = GetPlayerState<AOnlinePlayerState>();
+	
+	if (OnlinePs)
 	{
-		UE_LOG(LogTemp, Display, TEXT("Player: %d, Score : %f"), CurrentPS->GetPlayerId(), CurrentPS->GetScore());
+		UAbilitySystemComponent* ASC = OnlinePs->GetAbilitySystemComponent();
+		if (ASC)
+		{
+			ASC->InitAbilityActorInfo(OnlinePs, this);
+			
+			
+		}
 	}
 }
 

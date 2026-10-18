@@ -14,5 +14,5 @@ class PROYECTO_API AOnlineGameState : public AGameStateBase
 {
 	GENERATED_BODY()
 	
-	virtual void BeginPlay() override;
+	// virtual void BeginPlay() override;
 };

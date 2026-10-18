@@ -34,9 +34,25 @@ public:
 	
 	ATTRIBUTE_ACCESSORS(UUOnlineAttributeSet, Health)
 	
+	UPROPERTY(BlueprintReadOnly, Category = "Attributes", ReplicatedUsing = OnRep_MaxHealth)
+	FGameplayAttributeData MaxHealth;
+
+	ATTRIBUTE_ACCESSORS(UUOnlineAttributeSet, MaxHealth)
+
+	UPROPERTY(BlueprintReadOnly, Category = "Attributes", ReplicatedUsing = OnRep_Stamina)
+	FGameplayAttributeData Stamina;
+
+	ATTRIBUTE_ACCESSORS(UUOnlineAttributeSet, Stamina)
+	
 protected:
 	
 	UFUNCTION()
 	virtual void OnRep_Health(const FGameplayAttributeData& OldHealth);
+	
+	UFUNCTION()
+	virtual void OnRep_MaxHealth(const FGameplayAttributeData& OldMaxHealth);
+
+	UFUNCTION()
+	virtual void OnRep_Stamina(const FGameplayAttributeData& OldStamina);
 	
 };

@@ -6,7 +6,9 @@
 #include "GameFramework/Character.h"
 #include "Logging/LogMacros.h"
 #include "Data/IAimSource.h"
+#include "GameplayTagContainer.h"
 #include "ProyectoCharacter.generated.h"
+
 
 class UInputComponent;
 class USkeletalMeshComponent;
@@ -53,6 +55,10 @@ protected:
 	UPROPERTY(EditAnywhere, Category ="Input")
 	class UInputAction* FireInput;
 	
+	UPROPERTY(EditAnywhere, Category ="Input")
+	class UInputAction* SprintInputAction;
+	
+	
 public:
 	AProyectoCharacter();
 
@@ -94,6 +100,16 @@ protected:
 
 	UFUNCTION(BlueprintCallable, Category="Input")
 	virtual void DoFire();
+	
+	UFUNCTION(BlueprintCallable, Category="Input")
+	void StartSprinting();
+	
+	UFUNCTION(BlueprintCallable, Category="Input")
+	void StopSprinting();
+	
+	UFUNCTION(BlueprintCallable, Category="Input")
+	bool HasStateTag(FGameplayTag TagToCheck) const;
+	
 protected:
 
 	/** Set up input action bindings */
@@ -113,6 +129,15 @@ public:
 	virtual void PossessedBy(AController* NewController) override;
 	
 	void InitAbilityActorInfo();
+	
+	UFUNCTION(BlueprintCallable, Category="State")
+	void ToggleStun(bool bIsStunned);
+	
+private:
+	// Tag Cache
+	FGameplayTag SprintingTag;
+	
+	FGameplayTag StunnedTag;
 	
 };
 

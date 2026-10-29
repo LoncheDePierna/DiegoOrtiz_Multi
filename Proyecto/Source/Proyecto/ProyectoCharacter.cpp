@@ -10,6 +10,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "Online/OnlinePlayerState.h"
+#include "GameplayTagsManager.h"
 
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Proyecto.h"
@@ -51,6 +52,11 @@ AProyectoCharacter::AProyectoCharacter()
 	GetCharacterMovement()->AirControl = 0.5f;
 	
 	WeaponComponent = CreateDefaultSubobject<UOnMUEWC>(TEXT("WeaponComponent"));
+	
+	// Get the saved tag
+	SprintingTag = UGameplayTagsManager::Get().RequestGameplayTag(FName("State.Movement.Sprinting"));
+	StunnedTag = UGameplayTagsManager::Get().RequestGameplayTag(FName("State.Debuff.Stunned"));
+	
 }
 
 void AProyectoCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -72,6 +78,9 @@ void AProyectoCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 		// Fire
 		EnhancedInputComponent->BindAction(FireInput, ETriggerEvent::Triggered, this, &AProyectoCharacter::DoFire);
 		
+		// Sprinting
+		EnhancedInputComponent->BindAction(SprintInputAction, ETriggerEvent::Triggered, this, &AProyectoCharacter::StartSprinting);
+		EnhancedInputComponent->BindAction(SprintInputAction, ETriggerEvent::Completed, this, &AProyectoCharacter::StopSprinting);
 	}
 	else
 	{
@@ -105,6 +114,30 @@ void AProyectoCharacter::InitAbilityActorInfo()
 			ASC->InitAbilityActorInfo(OnlinePs, this);
 			
 			
+		}
+	}
+}
+
+void AProyectoCharacter::ToggleStun(bool bIsStunned)
+{
+	if (AOnlinePlayerState* OnlinePs = GetPlayerState<AOnlinePlayerState>())
+	{
+		if (UAbilitySystemComponent* ASC = OnlinePs->GetAbilitySystemComponent())
+		{
+			if (bIsStunned)
+			{
+				if (!HasStateTag(StunnedTag))
+				{
+					ASC->AddLooseGameplayTag(StunnedTag);
+				}
+			}
+			else
+			{
+				if (HasStateTag(StunnedTag))
+				{
+					ASC->RemoveLooseGameplayTag(StunnedTag);
+				}
+			}
 		}
 	}
 }
@@ -178,4 +211,54 @@ void AProyectoCharacter::DoFire()
 	{
 		WeaponComponent->TryStartFire();
 	}
+}
+
+void AProyectoCharacter::StartSprinting()
+{
+	AOnlinePlayerState* OnlinePs = GetPlayerState<AOnlinePlayerState>();
+	
+	if (OnlinePs)
+	{
+		UAbilitySystemComponent* ASC = OnlinePs->GetAbilitySystemComponent();
+		if (ASC)
+		{
+			if (HasStateTag(StunnedTag))
+			{
+				return;
+			}
+			
+			if (!HasStateTag(SprintingTag))
+			{
+				ASC->AddLooseGameplayTag(SprintingTag);
+			}
+		}
+	}
+}
+
+void AProyectoCharacter::StopSprinting()
+{
+	AOnlinePlayerState* OnlinePs = GetPlayerState<AOnlinePlayerState>();
+	if (OnlinePs)
+	{
+		UAbilitySystemComponent* ASC = OnlinePs->GetAbilitySystemComponent();
+		if (ASC)
+		{
+			ASC->RemoveLooseGameplayTag(SprintingTag);
+		}
+	}
+}
+
+bool AProyectoCharacter::HasStateTag(FGameplayTag TagToCheck) const
+{
+	AOnlinePlayerState* OnlinePs = GetPlayerState<AOnlinePlayerState>();
+	
+	if (OnlinePs)
+	{
+		if (UAbilitySystemComponent* ASC = OnlinePs->GetAbilitySystemComponent())
+		{
+			return ASC->HasMatchingGameplayTag(TagToCheck);
+		}
+		return false;
+	}
+	return false;
 }

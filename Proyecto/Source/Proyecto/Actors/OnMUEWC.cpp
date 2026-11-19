@@ -1,7 +1,15 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
+#include "DrawDebugHelpers.h"
 
 #include "Actors/OnMUEWC.h"
+
+#include "AbilitySystemComponent.h"
+#include "AbilitySystemBlueprintLibrary.h"
+#include "kismet/GameplayStatics.h"
+
+#include "DrawDebugHelpers.h"
+
 #include "Data/WeaponData.h"
 #include "Data/IAimSource.h"
 
@@ -18,17 +26,77 @@ UOnMUEWC::UOnMUEWC()
 
 void UOnMUEWC::TryStartFire()
 {
-	if (!WeaponDefinition) return;
+	AActor* OwnerActor = GetOwner();
 
-	// Search for the owner
+	if (!OwnerActor || !OwnerActor->HasAuthority() || !WeaponDefinition) return;
+	
+	FVector Origin;
+	FVector Direction;
+	
 	if (IAimSource* AimInterface = Cast<IAimSource>(GetOwner()))
 	{
-		FVector Origin = AimInterface->GetAimOrigin();
-		FVector Direction = AimInterface->GetAimDirection();
-
-		FString TypeStr = (WeaponDefinition->WeaponType == EWeaponType::Hitscan) ? TEXT("Hitscan") : TEXT("Projectile");
-
-		UE_LOG(LogTemp, Warning, TEXT("Weapon name : %s | Type : %s | Damage : %f | Origin %s"), *WeaponDefinition->WeaponName.ToString(), *TypeStr, WeaponDefinition->BaseDamage, *Origin.ToString());
+		Origin = AimInterface->GetAimOrigin();
+		Direction = AimInterface->GetAimDirection();
+	}
+	else
+	{
+		FRotator ViewRotation;
+		OwnerActor->GetActorEyesViewPoint(Origin, ViewRotation);
+		Direction = ViewRotation.Vector();
+	}
+	
+	FVector EndLocation = Origin + (Direction * 1000.0f);
+	
+	FHitResult HitResult;
+	FCollisionQueryParams QueryParams;
+	QueryParams.AddIgnoredActor(OwnerActor);
+	
+	bool bHit = GetWorld()->LineTraceSingleByChannel(HitResult, Origin, EndLocation, ECC_Visibility, QueryParams);
+	
+	DrawDebugLine(GetWorld(), Origin, EndLocation, bHit ? FColor::Green : FColor::Red, false, 2.0f, 0, 1.5f);
+	
+	if (bHit)
+	{
+		DrawDebugBox(GetWorld(), HitResult.ImpactPoint, FVector(4.0f, 4.0f, 4.0f), FColor::Yellow, false, 2.0f, 0, 1.5f);
+	}
+	
+	if (bHit && HitResult.GetActor())
+	{
+		AActor* TargetActor = HitResult.GetActor();
+		
+		UAbilitySystemComponent* SourceASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(OwnerActor);
+		UAbilitySystemComponent* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(TargetActor);
+		
+		if (!SourceASC)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Red, TEXT("Error: SourceASC es Null"));
+		}
+		if (!TargetASC)
+		{
+			FString ObjetiveName = TargetActor ? TargetActor->GetName() : TEXT("Unknown");
+			GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Purple, *FString::Printf(TEXT("Error: TargetASC es Null. Le disparaste a: %s"), *ObjetiveName));
+		}
+		if (WeaponDefinition && !WeaponDefinition->DamageEffect)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Orange, TEXT("Error: DamageEffect es Null"));
+		}
+		
+		if (SourceASC && TargetASC && WeaponDefinition->DamageEffect)
+		{
+			FGameplayEffectContextHandle EffectContext = SourceASC->MakeEffectContext();
+			EffectContext.AddSourceObject(this);
+			
+			EffectContext.AddHitResult(HitResult);
+			
+			FGameplayEffectSpecHandle SpecHandle = SourceASC->MakeOutgoingSpec(WeaponDefinition->DamageEffect, 1.0f, EffectContext);
+			
+			if (SpecHandle.IsValid())
+			{
+				SpecHandle.Data->SetSetByCallerMagnitude(FGameplayTag::RequestGameplayTag(FName("Data.Damage")), WeaponDefinition->BaseDamage);
+				SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), TargetASC);
+			}
+		}
+		
 	}
 }
 

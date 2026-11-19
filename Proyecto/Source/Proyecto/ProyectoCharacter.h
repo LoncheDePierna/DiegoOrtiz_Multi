@@ -6,6 +6,7 @@
 #include "GameFramework/Character.h"
 #include "Logging/LogMacros.h"
 #include "Data/IAimSource.h"
+#include "AbilitySystemInterface.h"
 #include "GameplayTagContainer.h"
 #include "ProyectoCharacter.generated.h"
 
@@ -22,7 +23,7 @@ DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
  *  A basic first person character
  */
 UCLASS(abstract)
-class AProyectoCharacter : public ACharacter, public IAimSource
+class AProyectoCharacter : public ACharacter, public IAimSource, public IAbilitySystemInterface
 {
 	GENERATED_BODY()
 
@@ -73,6 +74,8 @@ public:
 	virtual FVector GetAimOrigin() const override;
 
 	virtual FVector GetAimDirection() const override;
+	
+	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	
 protected:
 

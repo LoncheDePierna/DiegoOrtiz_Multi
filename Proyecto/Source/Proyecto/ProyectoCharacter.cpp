@@ -153,6 +153,18 @@ FVector AProyectoCharacter::GetAimDirection() const
 	return GetControlRotation().Vector();
 }
 
+UAbilitySystemComponent* AProyectoCharacter::GetAbilitySystemComponent() const
+{
+	AOnlinePlayerState* PS = GetPlayerState<AOnlinePlayerState>();
+	
+	if (PS)
+	{
+		return PS->GetAbilitySystemComponent();
+	}
+	
+	return nullptr;
+}
+
 void AProyectoCharacter::MoveInput(const FInputActionValue& Value)
 {
 	// get the Vector2D move axis
@@ -160,7 +172,6 @@ void AProyectoCharacter::MoveInput(const FInputActionValue& Value)
 
 	// pass the axis values to the move input
 	DoMove(MovementVector.X, MovementVector.Y);
-
 }
 
 void AProyectoCharacter::LookInput(const FInputActionValue& Value)

@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "AbilitySystemComponent.h"
+
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "OnMUEWC.generated.h"
@@ -17,14 +19,17 @@ public:
 	// Sets default values for this component's properties
 	UOnMUEWC();
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapon")
-	UWeaponData* WeaponDefinition;
-
 	void TryStartFire();
 	
 protected:
 	// Called when the game starts
 	virtual void BeginPlay() override;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapon")
+	UWeaponData* WeaponDefinition;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Damage")
+	TSubclassOf<UGameplayEffect> DamageEffectClass;
 
 public:	
 	// Called every frame

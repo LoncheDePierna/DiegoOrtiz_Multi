@@ -17,6 +17,8 @@
 #include "ProyectoPlayerController.h"
 #include "Actors/OnMUEWC.h"
 #include "GameFramework/PlayerState.h"
+#include "Online/UOnlineAttributeSet.h"
+#include "Blueprint/UserWidget.h"
 
 AProyectoCharacter::AProyectoCharacter()
 {
@@ -43,6 +45,8 @@ AProyectoCharacter::AProyectoCharacter()
 
 	// configure the character comps
 	GetMesh()->SetOwnerNoSee(true);
+	// El servidor debe animar el mesh para que se disparen los Anim Notifies
+	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	GetMesh()->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::WorldSpaceRepresentation;
 
 	GetCapsuleComponent()->SetCapsuleSize(34.0f, 96.0f);
@@ -113,21 +117,81 @@ void AProyectoCharacter::InitAbilityActorInfo()
 		{
 			ASC->InitAbilityActorInfo(OnlinePs, this);
 			
-			if (HasAuthority() || IsValid(ASC))
+			// Solo el servidor otorga habilidades; se replican al cliente
+			if (HasAuthority())
 			{
 				for (TSubclassOf<UGameplayAbility> AbilityClass : DefaultAbilities)
 				{
-					if (AbilityClass)
+					if (AbilityClass && !ASC->FindAbilitySpecFromClass(AbilityClass))
 					{
-						FGameplayAbilitySpec AbilitySpec(AbilityClass, 1, INDEX_NONE, this);
-						ASC->GiveAbility(AbilitySpec);
+						ASC->GiveAbility(FGameplayAbilitySpec(AbilityClass, 1, INDEX_NONE, this));
 					}
 				}
 			}
 			
-			UAbilitySystemComponent* AbilitySystemComponent = ASC;
+			BindAttributeCallbacks(ASC);
+			CreateLocalHUD();
+			BroadcastInitialAttributes();
 		}
 	}
+}
+
+void AProyectoCharacter::BindAttributeCallbacks(UAbilitySystemComponent* ASC)
+{
+	if (!ASC || BoundASC == ASC) return;
+	BoundASC = ASC;
+	
+	// WeakLambda: el ASC vive en el PlayerState y puede sobrevivir a este personaje
+	for (const FGameplayAttribute& Attribute : {
+		UUOnlineAttributeSet::GetHealthAttribute(), UUOnlineAttributeSet::GetMaxHealthAttribute(),
+		UUOnlineAttributeSet::GetArmorAttribute(), UUOnlineAttributeSet::GetStaminaAttribute() })
+	{
+		ASC->GetGameplayAttributeValueChangeDelegate(Attribute)
+			.AddWeakLambda(this, [this](const FOnAttributeChangeData&) { BroadcastInitialAttributes(); });
+	}
+}
+
+void AProyectoCharacter::BroadcastInitialAttributes()
+{
+	if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+	{
+		OnHealthChanged.Broadcast(
+			ASC->GetNumericAttribute(UUOnlineAttributeSet::GetHealthAttribute()),
+			ASC->GetNumericAttribute(UUOnlineAttributeSet::GetMaxHealthAttribute()));
+		OnArmorChanged.Broadcast(ASC->GetNumericAttribute(UUOnlineAttributeSet::GetArmorAttribute()), 100.0f);
+		OnStaminaChanged.Broadcast(ASC->GetNumericAttribute(UUOnlineAttributeSet::GetStaminaAttribute()), 100.0f);
+	}
+}
+
+void AProyectoCharacter::CreateLocalHUD()
+{
+	// Requiere controlador local y PlayerState ya replicado
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (HUDWidget || !HUDWidgetClass || !PC || !PC->IsLocalController() || !GetAbilitySystemComponent()) return;
+	
+	HUDWidget = CreateWidget<UUserWidget>(PC, HUDWidgetClass);
+	if (HUDWidget)
+	{
+		HUDWidget->AddToPlayerScreen();
+	}
+}
+
+void AProyectoCharacter::NotifyControllerChanged()
+{
+	Super::NotifyControllerChanged();
+	
+	CreateLocalHUD();
+}
+
+void AProyectoCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (HUDWidget)
+	{
+		HUDWidget->RemoveFromParent();
+		HUDWidget = nullptr;
+	}
+	
+	Super::EndPlay(EndPlayReason);
 }
 
 void AProyectoCharacter::ToggleStun(bool bIsStunned)
@@ -230,7 +294,23 @@ void AProyectoCharacter::DoJumpEnd()
 
 void AProyectoCharacter::DoFire()
 {
-	if (WeaponComponent)
+	// El input puede repetirse cada frame: se limita la cadencia antes de enviar el RPC
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (Now - LastFireRequestTime < FireInterval) return;
+	LastFireRequestTime = Now;
+	
+	// En el listen server se ejecuta directo; en un cliente viaja al servidor
+	ServerFire();
+}
+
+void AProyectoCharacter::ServerFire_Implementation()
+{
+	const float Now = GetWorld()->GetTimeSeconds();
+	// Margen para la variacion de latencia entre RPCs
+	if (Now - LastFireTime < FireInterval * 0.5f) return;
+	LastFireTime = Now;
+	
+	if (WeaponComponent && !HasStateTag(StunnedTag))
 	{
 		WeaponComponent->TryStartFire();
 	}

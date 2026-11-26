@@ -23,6 +23,7 @@ public class Proyecto : ModuleRules
 			"GameplayAbilities",
 			"GameplayTags",
 			"GameplayTasks",
+			"Niagara",
 			"OnlineSubsystem",
 			"OnlineSubsystemUtils",
 		});

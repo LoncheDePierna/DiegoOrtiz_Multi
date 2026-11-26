@@ -5,6 +5,7 @@
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "AbilitySystemComponent.h"
+#include "AbilitySystemBlueprintLibrary.h"
 
 UGA_Melee::UGA_Melee()
 {
@@ -62,5 +63,48 @@ void UGA_Melee::OnMontageInterrupted()
 
 void UGA_Melee::OnEventReceived(FGameplayEventData Payload)
 {
-	GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Red, TEXT("Melee::OnEventReceived"));
+	// El dano solo se calcula en el servidor
+	if (!HasAuthority(&CurrentActivationInfo)) return;
+	
+	AActor* AvatarActor = GetAvatarActorFromActorInfo();
+	UAbilitySystemComponent* SourceASC = GetAbilitySystemComponentFromActorInfo();
+	if (!AvatarActor || !SourceASC || !DamageEffectClass) return;
+	
+	FVector Start;
+	FRotator ViewRotation;
+	AvatarActor->GetActorEyesViewPoint(Start, ViewRotation);
+	const FVector End = Start + ViewRotation.Vector() * MeleeRange;
+	
+	// Se busca por tipo de objeto: la capsula del Pawn ignora el canal Visibility
+	FHitResult HitResult;
+	FCollisionQueryParams QueryParams;
+	QueryParams.AddIgnoredActor(AvatarActor);
+	const bool bHit = GetWorld()->SweepSingleByObjectType(HitResult, Start, End, FQuat::Identity,
+		FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(MeleeRadius), QueryParams);
+	
+	AActor* Victim = bHit ? HitResult.GetActor() : nullptr;
+	UAbilitySystemComponent* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Victim);
+	if (!TargetASC) return;
+	
+	// Golpe critico: atacante y victima miran hacia el mismo lado (golpe por la espalda)
+	const FVector ToVictim = (Victim->GetActorLocation() - AvatarActor->GetActorLocation()).GetSafeNormal2D();
+	const float BackDot = FVector::DotProduct(Victim->GetActorForwardVector().GetSafeNormal2D(), ToVictim);
+	const bool bCritical = CriticalEffectClass && BackDot > CriticalBackThreshold;
+	UE_LOG(LogTemp, Log, TEXT("Melee a %s: espalda=%.2f (minimo %.2f) critico=%d"), *Victim->GetName(), BackDot, CriticalBackThreshold, bCritical);
+	
+	FGameplayEffectContextHandle EffectContext = SourceASC->MakeEffectContext();
+	EffectContext.AddSourceObject(AvatarActor);
+	EffectContext.AddHitResult(HitResult);
+	
+	FGameplayEffectSpecHandle SpecHandle = SourceASC->MakeOutgoingSpec(
+		bCritical ? CriticalEffectClass : DamageEffectClass, GetAbilityLevel(), EffectContext);
+	if (!SpecHandle.IsValid()) return;
+	
+	if (bCritical)
+	{
+		SpecHandle.Data->AddDynamicAssetTag(FGameplayTag::RequestGameplayTag(FName("Effect.Damage.Critical")));
+	}
+	SpecHandle.Data->SetSetByCallerMagnitude(FGameplayTag::RequestGameplayTag(FName("Data.Damage")),
+		bCritical ? MeleeDamage * CriticalMultiplier : MeleeDamage);
+	SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), TargetASC);
 }

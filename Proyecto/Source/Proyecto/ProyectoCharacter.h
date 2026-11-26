@@ -19,6 +19,8 @@ struct FInputActionValue;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnAttributeChangedSignature, float, NewValue, float, MaxValue);
+
 /**
  *  A basic first person character
  */
@@ -37,6 +39,21 @@ class AProyectoCharacter : public ACharacter, public IAimSource, public IAbility
 
 protected:
 
+	/** HUD que se crea para el jugador local */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GAS|UI")
+	TSubclassOf<class UUserWidget> HUDWidgetClass;
+	
+	/** Tiempo minimo entre disparos */
+	UPROPERTY(EditDefaultsOnly, Category = "Combat")
+	float FireInterval = 0.25f;
+	
+	void BindAttributeCallbacks(class UAbilitySystemComponent* ASC);
+	
+	void CreateLocalHUD();
+	
+	UFUNCTION(Server, Reliable)
+	void ServerFire();
+	
 	/** Jump Input Action */
 	UPROPERTY(EditAnywhere, Category ="Input")
 	UInputAction* JumpAction;
@@ -136,7 +153,23 @@ public:
 	/** Returns first person camera component **/
 	UCameraComponent* GetFirstPersonCameraComponent() const { return FirstPersonCameraComponent; }
 
-	virtual void OnRep_PlayerState();
+	virtual void OnRep_PlayerState() override;
+	
+	virtual void NotifyControllerChanged() override;
+	
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	
+	UPROPERTY(BlueprintAssignable, Category = "GAS|UI")
+	FOnAttributeChangedSignature OnHealthChanged;
+	
+	UPROPERTY(BlueprintAssignable, Category = "GAS|UI")
+	FOnAttributeChangedSignature OnArmorChanged;
+	
+	UPROPERTY(BlueprintAssignable, Category = "GAS|UI")
+	FOnAttributeChangedSignature OnStaminaChanged;
+	
+	UFUNCTION(BlueprintCallable, Category = "GAS|UI")
+	void BroadcastInitialAttributes();
 	
 	virtual void PossessedBy(AController* NewController) override;
 	
@@ -146,6 +179,15 @@ public:
 	void ToggleStun(bool bIsStunned);
 	
 private:
+	UPROPERTY()
+	TObjectPtr<class UUserWidget> HUDWidget;
+	
+	TWeakObjectPtr<class UAbilitySystemComponent> BoundASC;
+	
+	float LastFireTime = -1000.0f;
+	
+	float LastFireRequestTime = -1000.0f;
+	
 	// Tag Cache
 	FGameplayTag SprintingTag;
 	

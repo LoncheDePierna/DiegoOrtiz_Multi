@@ -28,6 +28,29 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Animation")
 	UAnimMontage* MeleeMontage;
 	
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Damage")
+	TSubclassOf<class UGameplayEffect> DamageEffectClass;
+	
+	/** Efecto exclusivo del golpe por la espalda (tiene su propio Gameplay Cue). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Damage")
+	TSubclassOf<class UGameplayEffect> CriticalEffectClass;
+	
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Damage")
+	float MeleeDamage = 25.0f;
+	
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Damage")
+	float CriticalMultiplier = 2.0f;
+	
+	/** 1 = justo por la espalda, 0 = de costado */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Damage")
+	float CriticalBackThreshold = 0.2f;
+	
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Damage")
+	float MeleeRange = 150.0f;
+	
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Damage")
+	float MeleeRadius = 45.0f;
+	
 	UFUNCTION()
 	void OnMontageCompleted();
 	

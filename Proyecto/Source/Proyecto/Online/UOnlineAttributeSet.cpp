@@ -3,12 +3,23 @@
 
 #include "Online/UOnlineAttributeSet.h"
 #include "Net/UnrealNetwork.h"
+#include "GameplayEffectExtension.h"
 
 UUOnlineAttributeSet::UUOnlineAttributeSet()
 {
 	InitHealth(100.0f);
 	InitMaxHealth(100.0f);
 	InitStamina(100.0f);
+}
+
+void UUOnlineAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data)
+{
+	Super::PostGameplayEffectExecute(Data);
+	
+	if (Data.EvaluatedData.Attribute == GetHealthAttribute())
+	{
+		SetHealth(FMath::Clamp(GetHealth(), 0.0f, GetMaxHealth()));
+	}
 }
 
 void UUOnlineAttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

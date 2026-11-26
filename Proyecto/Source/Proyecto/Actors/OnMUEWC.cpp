@@ -44,13 +44,19 @@ void UOnMUEWC::TryStartFire()
 		Direction = ViewRotation.Vector();
 	}
 	
-	FVector EndLocation = Origin + (Direction * 1000.0f);
+	FVector EndLocation = Origin + (Direction * 5000.0f);
 	
 	FHitResult HitResult;
 	FCollisionQueryParams QueryParams;
 	QueryParams.AddIgnoredActor(OwnerActor);
 	
-	bool bHit = GetWorld()->LineTraceSingleByChannel(HitResult, Origin, EndLocation, ECC_Visibility, QueryParams);
+	// Por tipo de objeto: la capsula del Pawn ignora el canal Visibility
+	FCollisionObjectQueryParams ObjectParams;
+	ObjectParams.AddObjectTypesToQuery(ECC_Pawn);
+	ObjectParams.AddObjectTypesToQuery(ECC_WorldStatic);
+	ObjectParams.AddObjectTypesToQuery(ECC_WorldDynamic);
+	
+	bool bHit = GetWorld()->LineTraceSingleByObjectType(HitResult, Origin, EndLocation, ObjectParams, QueryParams);
 	
 	DrawDebugLine(GetWorld(), Origin, EndLocation, bHit ? FColor::Green : FColor::Red, false, 2.0f, 0, 1.5f);
 	

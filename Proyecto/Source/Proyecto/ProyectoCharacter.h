@@ -59,6 +59,9 @@ protected:
 	UPROPERTY(EditAnywhere, Category ="Input")
 	class UInputAction* SprintInputAction;
 	
+	UPROPERTY(EditAnywhere, Category ="Input")
+	class UInputAction* MeleeAction;
+	
 	
 public:
 	AProyectoCharacter();
@@ -112,6 +115,9 @@ protected:
 	
 	UFUNCTION(BlueprintCallable, Category="Input")
 	void StopSprinting();
+	
+	UFUNCTION(BlueprintCallable, Category="Input")
+	void DoMelee();
 	
 	UFUNCTION(BlueprintCallable, Category="Input")
 	bool HasStateTag(FGameplayTag TagToCheck) const;

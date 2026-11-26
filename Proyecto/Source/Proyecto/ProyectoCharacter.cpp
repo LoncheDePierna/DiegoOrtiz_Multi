@@ -75,8 +75,8 @@ void AProyectoCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 		EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &AProyectoCharacter::LookInput);
 		EnhancedInputComponent->BindAction(MouseLookAction, ETriggerEvent::Triggered, this, &AProyectoCharacter::LookInput);
 		
-		// Fire
-		EnhancedInputComponent->BindAction(FireInput, ETriggerEvent::Triggered, this, &AProyectoCharacter::DoFire);
+		// Melee
+		EnhancedInputComponent->BindAction(MeleeAction, ETriggerEvent::Triggered, this, &AProyectoCharacter::DoMelee);
 		
 		// Sprinting
 		EnhancedInputComponent->BindAction(SprintInputAction, ETriggerEvent::Triggered, this, &AProyectoCharacter::StartSprinting);
@@ -266,6 +266,24 @@ void AProyectoCharacter::StopSprinting()
 			FGameplayTagContainer SprintTags(ActionSprintTag);
 			
 			ASC->CancelAbilities(&SprintTags);
+		}
+	}
+}
+
+void AProyectoCharacter::DoMelee()
+{
+	if (AOnlinePlayerState* OnlinePs = GetPlayerState<AOnlinePlayerState>())
+	{
+		if (UAbilitySystemComponent* ASC = OnlinePs->GetAbilitySystemComponent())
+		{
+			if (ASC->HasMatchingGameplayTag(StunnedTag))
+			{
+				return;
+			}
+			
+			FGameplayTag ActionSprintTag = FGameplayTag::RequestGameplayTag(FName("Ability.Action.Melee"));
+			
+			ASC->TryActivateAbilitiesByTag(FGameplayTagContainer(ActionSprintTag));
 		}
 	}
 }

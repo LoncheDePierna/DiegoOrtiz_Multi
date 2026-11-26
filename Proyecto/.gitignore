@@ -72,3 +72,9 @@ Plugins/**/Intermediate/*
 
 # Cache files for the editor to use
 DerivedDataCache/*
+
+# Plugin local de Unreal MCP
+/Plugins/UnrealMCP/
+
+# Gitignore
+.gitignore

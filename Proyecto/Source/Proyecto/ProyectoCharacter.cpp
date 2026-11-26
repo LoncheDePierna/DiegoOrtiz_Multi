@@ -113,7 +113,19 @@ void AProyectoCharacter::InitAbilityActorInfo()
 		{
 			ASC->InitAbilityActorInfo(OnlinePs, this);
 			
+			if (HasAuthority() || IsValid(ASC))
+			{
+				for (TSubclassOf<UGameplayAbility> AbilityClass : DefaultAbilities)
+				{
+					if (AbilityClass)
+					{
+						FGameplayAbilitySpec AbilitySpec(AbilityClass, 1, INDEX_NONE, this);
+						ASC->GiveAbility(AbilitySpec);
+					}
+				}
+			}
 			
+			UAbilitySystemComponent* AbilitySystemComponent = ASC;
 		}
 	}
 }
@@ -226,22 +238,18 @@ void AProyectoCharacter::DoFire()
 
 void AProyectoCharacter::StartSprinting()
 {
-	AOnlinePlayerState* OnlinePs = GetPlayerState<AOnlinePlayerState>();
-	
-	if (OnlinePs)
+	if (AOnlinePlayerState* OnlinePs = GetPlayerState<AOnlinePlayerState>())
 	{
-		UAbilitySystemComponent* ASC = OnlinePs->GetAbilitySystemComponent();
-		if (ASC)
+		if (UAbilitySystemComponent* ASC = OnlinePs->GetAbilitySystemComponent())
 		{
-			if (HasStateTag(StunnedTag))
+			if (ASC->HasMatchingGameplayTag(StunnedTag))
 			{
 				return;
 			}
 			
-			if (!HasStateTag(SprintingTag))
-			{
-				ASC->AddLooseGameplayTag(SprintingTag);
-			}
+			FGameplayTag ActionSprintTag = FGameplayTag::RequestGameplayTag(FName("Ability.Action.Sprint"));
+			
+			ASC->TryActivateAbilitiesByTag(FGameplayTagContainer(ActionSprintTag));
 		}
 	}
 }
@@ -254,7 +262,10 @@ void AProyectoCharacter::StopSprinting()
 		UAbilitySystemComponent* ASC = OnlinePs->GetAbilitySystemComponent();
 		if (ASC)
 		{
-			ASC->RemoveLooseGameplayTag(SprintingTag);
+			FGameplayTag ActionSprintTag = FGameplayTag::RequestGameplayTag(FName("Ability.Action.Sprint"));
+			FGameplayTagContainer SprintTags(ActionSprintTag);
+			
+			ASC->CancelAbilities(&SprintTags);
 		}
 	}
 }

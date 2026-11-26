@@ -19,6 +19,7 @@ public class Proyecto : ModuleRules
 			"GameplayStateTreeModule",
 			"UMG",
 			"Slate",
+			"SlateCore",
 			"GameplayAbilities",
 			"GameplayTags",
 			"GameplayTasks",
@@ -29,6 +30,14 @@ public class Proyecto : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[] { "NavigationSystem" });
 
 		PrivateDependencyModuleNames.Add("PropertyBindingUtils");
+
+		// Battle Simulator: el constructor de assets (StateTree/EQS/mapa) solo existe en el editor.
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.AddRange(new string[] {
+				"UnrealEd", "StateTreeEditorModule", "AssetRegistry", "AssetTools", "EditorSubsystem", "LevelEditor"
+			});
+		}
 		
 		PublicIncludePaths.AddRange(new string[] {
 			"Proyecto",

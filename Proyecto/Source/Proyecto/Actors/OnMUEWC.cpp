@@ -25,6 +25,14 @@ UOnMUEWC::UOnMUEWC()
 
 void UOnMUEWC::TryStartFire()
 {
+		if (UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwner()))
+		{
+			FGameplayTag ShootTag = FGameplayTag::RequestGameplayTag(FName("Ability.Action.Shoot"));
+			
+			ASC->TryActivateAbilitiesByTag(FGameplayTagContainer(ShootTag));
+		}
+	
+	/*
 	AActor* OwnerActor = GetOwner();
 
 	if (!OwnerActor || !OwnerActor->HasAuthority() || !WeaponDefinition) return;
@@ -103,6 +111,17 @@ void UOnMUEWC::TryStartFire()
 		}
 		
 	}
+	*/
+}
+
+UWeaponData* UOnMUEWC::GetWeaponData()
+{
+	return WeaponDefinition;
+}
+
+TSubclassOf<UGameplayEffect> UOnMUEWC::GetDamageEffectClass() const
+{
+	return WeaponDefinition ? WeaponDefinition->DamageEffect : nullptr;
 }
 
 // Called when the game starts

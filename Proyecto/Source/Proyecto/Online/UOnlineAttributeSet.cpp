@@ -2,8 +2,10 @@
 
 
 #include "Online/UOnlineAttributeSet.h"
+#include "GameplayEffectExtension.h"
 #include "Net/UnrealNetwork.h"
 #include "GameplayEffectExtension.h"
+#include "ProyectoCharacter.h"
 
 UUOnlineAttributeSet::UUOnlineAttributeSet()
 {
@@ -19,6 +21,16 @@ void UUOnlineAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCal
 	if (Data.EvaluatedData.Attribute == GetHealthAttribute())
 	{
 		SetHealth(FMath::Clamp(GetHealth(), 0.0f, GetMaxHealth()));
+		
+		if (GetHealth() <= 0.0f)
+		{
+			AActor* OwnerActor = Data.Target.AbilityActorInfo.IsValid() ? Data.Target.AbilityActorInfo->AvatarActor.Get() : nullptr;
+			
+			if (AProyectoCharacter* TargetCharacter = Cast<AProyectoCharacter>(OwnerActor))
+			{
+				TargetCharacter->HandleDeath();
+			}
+		}
 	}
 }
 
@@ -50,4 +62,27 @@ void UUOnlineAttributeSet::OnRep_Stamina(const FGameplayAttributeData& OldStamin
 void UUOnlineAttributeSet::OnRep_Armor(const FGameplayAttributeData& OldArmor)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UUOnlineAttributeSet, Armor, OldArmor);
+}
+
+void UUOnlineAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
+{
+	Super::PreAttributeChange(Attribute, NewValue);
+	
+	if (Attribute == GetHealthAttribute())
+	{
+		NewValue = FMath::Clamp(NewValue, 0.0f, GetMaxHealth());
+	}
+	else if (Attribute == GetMaxHealthAttribute())
+	{
+		NewValue = FMath::Max(NewValue, 1.0f);
+		SetHealth(FMath::Clamp(GetHealth(), 0.0f, NewValue));
+	}
+	else if (Attribute == GetStaminaAttribute())
+	{
+		NewValue = FMath::Clamp(NewValue, 0.0f, 100.0f);
+	}
+	else if (Attribute == GetArmorAttribute())
+	{
+		NewValue = FMath::Clamp(NewValue, 0.0f, 100.0f);
+	}
 }

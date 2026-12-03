@@ -12,12 +12,16 @@
 #include "Online/OnlinePlayerState.h"
 #include "GameplayTagsManager.h"
 
+#include "GameFramework/GameModeBase.h"
+
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Proyecto.h"
 #include "ProyectoPlayerController.h"
 #include "Actors/OnMUEWC.h"
 #include "GameFramework/PlayerState.h"
+#include "GameFramework/GameModeBase.h"
 #include "Online/UOnlineAttributeSet.h"
+
 #include "Blueprint/UserWidget.h"
 
 AProyectoCharacter::AProyectoCharacter()
@@ -89,6 +93,43 @@ void AProyectoCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	else
 	{
 		UE_LOG(LogProyecto, Error, TEXT("'%s' Failed to find an Enhanced Input Component! This template is built to use the Enhanced Input system. If you intend to use the legacy system, then you will need to update this C++ file."), *GetNameSafe(this));
+	}
+}
+
+void AProyectoCharacter::RespawnPlayer()
+{
+	if (!HasAuthority()) return;
+
+	AController* SavedController = GetController();
+
+	//Attributes
+	ResetAttributesForRespawn();
+
+	//Destroy the last Pawn
+	DetachFromControllerPendingDestroy();
+	Destroy();
+
+	//Ask GameMode to Create a new pawn
+	if (SavedController && GetWorld()->GetAuthGameMode())
+	{
+		GetWorld()->GetAuthGameMode()->RestartPlayer(SavedController);
+	}
+}
+
+void AProyectoCharacter::ResetAttributesForRespawn()
+{
+	if (AOnlinePlayerState* OnlinePS = GetPlayerState<AOnlinePlayerState>())
+	{
+		if (UAbilitySystemComponent* ASC = OnlinePS->GetAbilitySystemComponent())
+		{
+			//Remove dead tag
+			ASC->RemoveLooseGameplayTag(FGameplayTag::RequestGameplayTag(FName("State.Status.Dead")));
+
+			//Restore Health
+			const float MaxHP = ASC->GetNumericAttribute(UUOnlineAttributeSet::GetMaxHealthAttribute());
+			ASC->SetNumericAttributeBase(UUOnlineAttributeSet::GetHealthAttribute(), MaxHP);
+			ASC->SetNumericAttributeBase(UUOnlineAttributeSet::GetArmorAttribute(), 20.0f);
+		}
 	}
 }
 
@@ -218,6 +259,37 @@ void AProyectoCharacter::ToggleStun(bool bIsStunned)
 	}
 }
 
+void AProyectoCharacter::HandleDeath()
+{
+	// Block more deaths
+	if (!HasAuthority() || bIsDead) return;
+	bIsDead = true;
+
+	if (AOnlinePlayerState* OnlinePS = GetPlayerState<AOnlinePlayerState>())
+	{
+		if (UAbilitySystemComponent* ASC = OnlinePS->GetAbilitySystemComponent())
+		{
+			// Cancel the abilities
+			ASC->CancelAllAbilities();
+			// Add the dead tag
+			ASC->AddLooseGameplayTag(FGameplayTag::RequestGameplayTag(FName("State.Status.Dead")));
+		}
+	}
+	//Replicated Effects
+	Multicast_OnDeath();
+
+	GetWorldTimerManager().SetTimer(RespawnTimerHandle, this, &AProyectoCharacter::RespawnPlayer, RespawnDelay, false);
+}
+
+void AProyectoCharacter::Multicast_OnDeath_Implementation()
+{
+	GetCharacterMovement()->DisableMovement();
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	GetMesh()->SetCollisionProfileName(TEXT("Ragdoll"));
+	GetMesh()->SetSimulatePhysics(true);
+}
+
 
 FVector AProyectoCharacter::GetAimOrigin() const
 {
@@ -294,13 +366,21 @@ void AProyectoCharacter::DoJumpEnd()
 
 void AProyectoCharacter::DoFire()
 {
-	// El input puede repetirse cada frame: se limita la cadencia antes de enviar el RPC
-	const float Now = GetWorld()->GetTimeSeconds();
-	if (Now - LastFireRequestTime < FireInterval) return;
-	LastFireRequestTime = Now;
-	
-	// En el listen server se ejecuta directo; en un cliente viaja al servidor
-	ServerFire();
+	if (AOnlinePlayerState* OnlinePs = GetPlayerState<AOnlinePlayerState>())
+	{
+		if (UAbilitySystemComponent* ASC = OnlinePs->GetAbilitySystemComponent())
+		{
+			//Ask if the player is stunned.
+			if (ASC->HasMatchingGameplayTag(StunnedTag))
+			{
+				return;
+			}
+			FGameplayTag ActionShootTag = FGameplayTag::RequestGameplayTag(FName("Ability.Action.Shoot"));
+
+			//The client ask if to activate ability with the corresponding tag.
+			ASC->TryActivateAbilitiesByTag(FGameplayTagContainer(ActionShootTag));
+		}
+	}
 }
 
 void AProyectoCharacter::ServerFire_Implementation()
